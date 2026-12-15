@@ -1,0 +1,7 @@
+* text=auto
+
+# Keep the repository language summary focused on the embedded controller.
+# The web interface remains visible and versioned, but is excluded from stats.
+web/** linguist-detectable=false
+firmware/**/*.h linguist-language=C++
+firmware/**/*.ino linguist-language=C++

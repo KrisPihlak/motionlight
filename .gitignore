@@ -1,0 +1,21 @@
+# Local device configuration
+/firmware/Motionlight/secrets.h
+.env
+.env.*
+!.env.example
+
+# Generated build output
+build/
+
+# Web dependencies and output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
