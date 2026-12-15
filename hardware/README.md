@@ -39,6 +39,28 @@ wiring was tested on the assembled controller. Revision 1.1 corrects J4 pins 2 a
 **pin 2 is OUT to GPIO19; pin 3 is GND**. Pin 1 remains VCC. Do not ground the OUT pin.
 Verify the pinout of a different replacement module before connecting it.
 
+## Level shifter: package orientation
+
+U1 is an **SN74AHCT125N in a 14-pin DIP package**. The schematic includes a separate
+physical top view alongside its logic symbols. Look at the **top of the chip, where
+the part number is printed**, and rotate it so the **semicircular notch is at the top**.
+Pin 1 is then at the top left. The left row counts downward from 1 to 7, and the right
+row counts upward from 8 to 14.
+
+| Physical position with the notch at the top | Pin | Connection |
+| --- | --- | --- |
+| Top right | 14 (VCC) | +5 V |
+| Bottom left | 7 (GND) | Common ground |
+
+The numbering follows the [TI datasheet's package top view](https://www.ti.com/lit/ds/symlink/sn74ahct125.pdf).
+
+**Eesti keeles:** vaata kiipi kirjade poolt ja keera poolringikujuline sälk üles.
+Ülemine vasak jalg on 1, ülemine parem jalg on **14 (+5 V)** ja alumine vasak jalg
+on **7 (GND)**. Joonisel on sälk ja kõik 14 jalga nummerdatud. Vaade ei ole jalgade
+ehk kiibi alumiselt poolelt.
+
+## Exporting the schematic
+
 To regenerate the PDF with KiCad 10, run from the repository root:
 
 ```powershell
