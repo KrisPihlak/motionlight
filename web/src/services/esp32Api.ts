@@ -1,6 +1,8 @@
 import { LIMITS, isEffectId, type ControlParams, type DeviceStatus } from '@/types/device'
 /** ESP32 API server on the local network. Can be changed from the Device card. */
-export const DEFAULT_BASE_URL = 'http://192.168.0.19'
+export const DEFAULT_BASE_URL = import.meta.env.DEV
+  ? 'http://192.168.0.19'
+  : window.location.origin
 
 const REQUEST_TIMEOUT_MS = 4000
 const HEX_COLOR = /^#[0-9a-f]{6}$/i

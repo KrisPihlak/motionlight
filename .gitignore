@@ -6,6 +6,8 @@
 
 # Generated build output
 build/
+/firmware/Motionlight/data/
+/firmware/Motionlight/mklittlefs.bin
 
 # Web dependencies and output
 node_modules/

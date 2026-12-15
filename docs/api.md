@@ -65,4 +65,37 @@ Invoke-RestMethod -Method Post `
   -Body @{ mode = 'auto'; timeoutSeconds = '60' }
 ```
 
-Unknown paths return HTTP 404 with `{"error":"Not found"}`. Settings are not persisted across restarts.
+## GET /api/diagnostics
+
+Returns a read-only JSON snapshot for deployment and performance checks. It is not polled by the dashboard.
+Responses from all three API endpoints use `Cache-Control: no-store`.
+
+| Field | Meaning |
+| --- | --- |
+| `chipModel` | Chip model reported by the running Arduino core |
+| `flashBytes` | Detected physical flash capacity |
+| `firmwareBytes` | Current sketch image size |
+| `appPartitionBytes` | Size of the running application partition |
+| `freeHeapBytes` | Free heap at sampling time |
+| `minFreeHeapBytes` | Minimum free heap since boot |
+| `largestFreeBlockBytes` | Largest allocatable heap block |
+| `filesystemMounted` | Whether LittleFS mounted successfully at boot |
+| `filesystemTotalBytes`, `filesystemUsedBytes` | Mounted filesystem capacity and use; zero when unavailable |
+| `maxLoopGapUs` | Largest interval between main-loop starts, in microseconds, since loop sampling began |
+| `maxHttpHandleUs` | Largest `server.handleClient()` duration, in microseconds, since boot |
+| `uptimeMs` | Arduino uptime in milliseconds; wraps after about 49.7 days |
+
+Timing maxima include normal animation, OLED, Wi-Fi and mDNS work as well as requests. They are cumulative,
+not percentile measurements, and exclude initial setup. Reboot for a fresh comparison. A diagnostics
+request's own HTTP duration appears only in subsequent samples.
+
+## Dashboard routes
+
+`GET /` and `/index.html` serve the dashboard. Hashed assets under `/assets/` use a one-year immutable
+cache policy; HTML, icons, the favicon and web manifest require revalidation. The frontend build stores
+JS and CSS as gzip-only files; supported browsers request their ordinary `.js`/`.css` URLs and receive
+the correct content type with `Content-Encoding: gzip`. No runtime decompression occurs on the ESP32.
+
+A missing dashboard or failed LittleFS mount returns HTTP 503 at the entry point with installation
+instructions. The API continues running. Unknown paths, including missing assets, return HTTP 404 with
+`{"error":"Not found"}`. There is no catch-all SPA fallback. Settings are not persisted across restarts.

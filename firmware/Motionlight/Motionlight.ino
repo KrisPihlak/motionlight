@@ -1,6 +1,9 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
+#include <LittleFS.h>
+#include <ESPmDNS.h>
+#include <esp_ota_ops.h>
 #include <Adafruit_NeoPixel.h>
 #include <Wire.h>
 #include <Adafruit_GFX.h>
@@ -53,6 +56,7 @@ constexpr uint32_t MAX_TIMEOUT_SECONDS = 3600;
 constexpr uint32_t PIR_STARTUP_DELAY_MS = 30000;
 constexpr uint32_t OLED_UPDATE_INTERVAL_MS = 500;
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 10000;
+constexpr char MDNS_HOSTNAME[] = "smartled";
 
 // ============================================================
 // OBJECTS
@@ -104,6 +108,11 @@ LedSettings led;
 AppState app;
 
 bool oledAvailable = false;
+bool filesystemAvailable = false;
+bool mdnsStarted = false;
+uint32_t lastMdnsAttempt = 0;
+uint32_t maxLoopGapUs = 0;
+uint32_t maxHttpHandleUs = 0;
 
 uint32_t lastDisplayUpdate = 0;
 uint32_t lastWifiAttempt = 0;
@@ -440,6 +449,7 @@ void handleOptions() {
 
 void handleStatus() {
     addCorsHeaders();
+    server.sendHeader("Cache-Control", "no-store");
 
     String json = "{";
 
@@ -493,6 +503,7 @@ void handleStatus() {
 
 void handleControl() {
     addCorsHeaders();
+    server.sendHeader("Cache-Control", "no-store");
 
     bool changed = false;
 
@@ -602,7 +613,94 @@ void handleControl() {
 }
 
 // ============================================================
-// API SETUP
+// DASHBOARD / DIAGNOSTICS
+// ============================================================
+
+void handleDashboard() {
+    server.sendHeader("Cache-Control", "no-cache");
+    File index;
+    if (filesystemAvailable) {
+        index = LittleFS.open("/index.html", "r");
+    }
+    if (!index || index.isDirectory()) {
+        server.send(503, "text/plain",
+            "Dashboard not installed. Build the web project with npm run build:esp32, "
+            "then upload the sketch data folder using the Arduino IDE LittleFS uploader. "
+            "The API is still available at /api/status.");
+        return;
+    }
+    server.streamFile(index, "text/html; charset=utf-8");
+}
+
+void handleManifest() {
+    server.sendHeader("Cache-Control", "no-cache");
+    File manifest = LittleFS.open("/manifest.webmanifest", "r");
+    if (!manifest || manifest.isDirectory()) {
+        server.send(404, "application/json", "{\"error\":\"Not found\"}");
+        return;
+    }
+    // Arduino WebServer's built-in MIME table does not include .webmanifest.
+    server.streamFile(manifest, "application/manifest+json");
+}
+
+void handleDiagnostics() {
+    addCorsHeaders();
+    server.sendHeader("Cache-Control", "no-store");
+    const esp_partition_t* running = esp_ota_get_running_partition();
+    String json;
+    json.reserve(640);
+    json = "{\"chipModel\":\"";
+    json += ESP.getChipModel();
+    json += "\",\"flashBytes\":";
+    json += String(ESP.getFlashChipSize());
+    json += ",\"firmwareBytes\":";
+    json += String(ESP.getSketchSize());
+    json += ",\"appPartitionBytes\":";
+    json += String(running ? running->size : 0);
+    json += ",\"freeHeapBytes\":";
+    json += String(ESP.getFreeHeap());
+    json += ",\"minFreeHeapBytes\":";
+    json += String(ESP.getMinFreeHeap());
+    json += ",\"largestFreeBlockBytes\":";
+    json += String(ESP.getMaxAllocHeap());
+    json += ",\"filesystemMounted\":";
+    json += filesystemAvailable ? "true" : "false";
+    json += ",\"filesystemTotalBytes\":";
+    json += String(filesystemAvailable ? LittleFS.totalBytes() : 0);
+    json += ",\"filesystemUsedBytes\":";
+    json += String(filesystemAvailable ? LittleFS.usedBytes() : 0);
+    json += ",\"maxLoopGapUs\":";
+    json += String(maxLoopGapUs);
+    json += ",\"maxHttpHandleUs\":";
+    json += String(maxHttpHandleUs);
+    json += ",\"uptimeMs\":";
+    json += String(millis());
+    json += "}";
+    server.send(200, "application/json", json);
+}
+
+void updateMDNS() {
+    if (WiFi.status() != WL_CONNECTED) {
+        if (mdnsStarted) MDNS.end();
+        mdnsStarted = false;
+        lastMdnsAttempt = 0;
+        return;
+    }
+    if (mdnsStarted) return;
+    const uint32_t now = millis();
+    if (lastMdnsAttempt != 0 && now - lastMdnsAttempt < WIFI_RETRY_INTERVAL_MS) return;
+    lastMdnsAttempt = now;
+    mdnsStarted = MDNS.begin(MDNS_HOSTNAME);
+    if (mdnsStarted) {
+        MDNS.addService("http", "tcp", 80);
+        Serial.print("Dashboard: http://");
+        Serial.print(WiFi.localIP());
+        Serial.println("/ or http://smartled.local/");
+    }
+}
+
+// ============================================================
+// API / STATIC FILE SETUP
 // ============================================================
 
 void setupApi() {
@@ -612,9 +710,23 @@ void setupApi() {
 
     server.on("/api/status", HTTP_OPTIONS, handleOptions);
     server.on("/api/control", HTTP_OPTIONS, handleOptions);
+    server.on("/api/diagnostics", HTTP_GET, handleDiagnostics);
+    server.on("/api/diagnostics", HTTP_OPTIONS, handleOptions);
+
+    server.on("/", HTTP_GET, handleDashboard);
+    server.on("/index.html", HTTP_GET, handleDashboard);
+    if (filesystemAvailable) {
+        // Vite fingerprints these files. WebServer streams from flash and sends
+        // .gz siblings with the original MIME type and Content-Encoding: gzip.
+        server.serveStatic("/assets/", LittleFS, "/assets/", "public, max-age=31536000, immutable");
+        server.serveStatic("/icons/", LittleFS, "/icons/", "no-cache");
+        server.serveStatic("/favicon.svg", LittleFS, "/favicon.svg", "no-cache");
+        server.on("/manifest.webmanifest", HTTP_GET, handleManifest);
+    }
 
     server.onNotFound([]() {
         addCorsHeaders();
+        server.sendHeader("Cache-Control", "no-store");
 
         server.send(
             404,
@@ -768,6 +880,17 @@ void setup() {
     connectWiFi();
 
     // HTTP API
+    // Never auto-format: an absent/corrupt filesystem must not erase flash or
+    // prevent the light controller and API from starting.
+    filesystemAvailable = LittleFS.begin(false);
+    Serial.printf("Chip: %s, flash: %u bytes, firmware: %u bytes\n",
+        ESP.getChipModel(), ESP.getFlashChipSize(), ESP.getSketchSize());
+    if (filesystemAvailable) {
+        Serial.printf("LittleFS: %u / %u bytes used\n",
+            (unsigned)LittleFS.usedBytes(), (unsigned)LittleFS.totalBytes());
+    } else {
+        Serial.println("LittleFS unavailable; upload the dashboard filesystem. API remains active.");
+    }
     setupApi();
 
     // Random seed
@@ -781,9 +904,19 @@ void setup() {
 // ============================================================
 
 void loop() {
+    static uint32_t previousLoopUs = micros();
+    const uint32_t nowUs = micros();
+    const uint32_t gapUs = nowUs - previousLoopUs;
+    previousLoopUs = nowUs;
+    if (gapUs > maxLoopGapUs) maxLoopGapUs = gapUs;
+
+    const uint32_t httpStartUs = micros();
     server.handleClient();
+    const uint32_t httpUs = micros() - httpStartUs;
+    if (httpUs > maxHttpHandleUs) maxHttpHandleUs = httpUs;
 
     updateWiFi();
+    updateMDNS();
     updatePir();
     updateAnimation();
     updateOLED();

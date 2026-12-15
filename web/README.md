@@ -22,8 +22,9 @@ Then use **Add to Home Screen** in the browser menu. The app installs with its o
 ("Lights") and opens full-screen. The icons are in `public/icons/` (the master file is `icon.svg`),
 and the app details are in `public/manifest.webmanifest`.
 
-The app connects to the ESP32 API at **`http://192.168.0.19`** by default (`DEFAULT_BASE_URL` in
-`src/services/esp32Api.ts`). If the device's IP changes, enter the new address in the **Device**
+During Vite development the app connects to **`http://192.168.0.19`** by default. Production
+uses the page's origin, so a dashboard served by the ESP32 automatically calls that ESP32's API.
+If the device's IP changes, enter the new address in the **Device**
 card. The new address is saved in `localStorage` and overrides the default.
 
 You can also set the address with a URL parameter, for example `/?device=192.168.0.25`.
@@ -33,12 +34,31 @@ This works well for bookmarks or a QR code.
 
 ```sh
 npm run build     # type-check + build to dist/
-npm run preview   # serve dist/ on the LAN
+npm run preview   # serve dist/ on the LAN; set the Device address to the ESP32
+npm run build:esp32 # build and prepare ../firmware/Motionlight/data/
+npm test          # filesystem packaging checks
 ```
 
-`dist/` is a plain static site. You can host it on any machine on your network.
+For self-contained hosting, follow the [Arduino IDE deployment guide](../docs/esp32-dashboard.md).
+JavaScript and CSS are compressed on the computer; the ESP32 serves the `.gz` files directly.
+The font, icons, and all runtime dependencies are local. Only the English dashboard's Latin
+font subset is bundled; other characters use the configured system fallbacks.
+
+`dist/` is also a plain static site you can host on another machine. In that case select the
+ESP32's address in Device settings or open `/?device=192.168.0.19`, since the production default
+points to the static host. `npm run dev` keeps the original development address.
 **Serve it over `http://`, not `https://`.** Browsers block requests from an HTTPS page to the
 ESP32's plain-HTTP API (mixed content). The app shows a warning if this happens.
+
+After deploying to the board, run this read-only smoke check from `web/`:
+
+```sh
+npm run check:esp32 -- http://192.168.0.19
+```
+
+It checks the API, compressed assets, cache headers, dependency downloads, missing-asset handling,
+and diagnostics during three cold downloads. It does not change LED settings or write flash.
+Watch the physical LEDs and PIR while it runs; HTTP success alone does not establish smooth animation.
 
 ## Features
 

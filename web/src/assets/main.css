@@ -1,7 +1,16 @@
 @import 'tailwindcss';
 
+/* Bundle the dashboard's font instead of requesting Google Fonts at runtime. */
+@font-face {
+  font-family: 'Nunito Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2');
+}
+
 @theme {
-  --font-sans: 'Nunito', ui-rounded, 'SF Pro Rounded', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-sans: 'Nunito Variable', ui-rounded, 'SF Pro Rounded', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, monospace;
 
   /* Surfaces (light, warm) */

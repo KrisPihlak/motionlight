@@ -2,7 +2,7 @@
 
 A motion-controlled ESP32 LED controller with C++ firmware and an HTTP API for a Vue 3 web interface. The project brings together embedded software, electronics, and a physical enclosure.
 
-The firmware is included here. The existing web interface will be added from its original development machine; schematics, PCB files, and enclosure models can be versioned alongside it when available.
+The firmware and Vue dashboard are included here. The production dashboard can be served directly from the ESP32's LittleFS partition, alongside the HTTP API, without a separate computer or internet connection.
 
 ## Features
 
@@ -11,6 +11,8 @@ The firmware is included here. The existing web interface will be added from its
 - Eight effects: solid, pulse, rainbow, color fade, chase, theater, fire, and sparkle.
 - SSD1306 OLED status display with WiFi state, IP address, mode, effect, and brightness.
 - Local HTTP API for reading state and changing settings.
+- Self-hosted dashboard with compressed JS/CSS, local fonts and icons, and cached versioned assets.
+- Optional `http://smartled.local/` discovery and a read-only resource diagnostics endpoint.
 - WiFi reconnection attempts while the main loop continues running.
 
 Settings live in memory and return to their defaults after a restart. The controller starts in automatic mode with the LEDs off and a 30-second motion-sensor startup delay.
@@ -19,10 +21,10 @@ Settings live in memory and return to their defaults after a restart. The contro
 
 ```text
 firmware/Motionlight/    Arduino sketch and local WiFi configuration
-web/                    Vue 3 interface (source to be imported)
+web/                    Vue 3 dashboard and LittleFS preparation scripts
 hardware/               Pin assignments; schematics and PCB files when available
 enclosure/              3D models and printable parts when available
-docs/                   HTTP API reference
+docs/                   HTTP API reference and dashboard deployment guide
 ```
 
 ## Build with Arduino IDE
@@ -53,11 +55,22 @@ See the [hardware pin assignments](hardware/README.md) before connecting your ha
 
 The API currently has no authentication and allows cross-origin requests. It is intended for a prototype on a trusted local network; do not expose its port directly to the internet. An HTTPS-hosted web interface may also encounter browser restrictions when calling a local HTTP device.
 
-## Adding the web interface
+## Hosting the dashboard on the ESP32
 
-On the home computer, clone this repository and copy the existing Vue project's source and configuration into `web/`. Keep its `package.json` and lockfile; leave out `node_modules/`, `dist/`, local environment files, and any nested `.git` directory. Commit the imported source from this repository.
+Follow the [dashboard deployment guide](docs/esp32-dashboard.md) for the full Arduino IDE procedure, partition selection, LittleFS uploader installation, and hardware checks.
 
-The UI and firmware should share the API described in [`docs/api.md`](docs/api.md). Control requests use form-encoded fields, not a JSON body. Check the existing UI's requests against that contract when importing it.
+From `web/`, run:
+
+```powershell
+npm ci
+npm run build:esp32
+```
+
+This builds the frontend and generates `firmware/Motionlight/data/`. Upload the **sketch** using Arduino IDE's normal Upload button, then upload the **data folder** using the LittleFS extension. They are separate uploads. Keep the same board and partition scheme for both.
+
+Open `http://<device-ip>/` or, where mDNS works, `http://smartled.local/`. The dashboard uses that same origin for its API. Vite development still defaults to `http://192.168.0.19`, and the Device settings card and `?device=` override remain available.
+
+The default 4 MB partition scheme retains both application slots. The supplied sketch does not implement OTA updates. Dashboard requests do not write files or persist settings, and a filesystem mount failure never triggers automatic formatting.
 
 The root `.gitattributes` excludes `web/` from GitHub language statistics and classifies the firmware's Arduino sketch and headers as C++, keeping the language summary focused on the embedded controller. All web source remains versioned and browsable.
 
