@@ -11,6 +11,6 @@ The firmware currently defines the following connections for a classic ESP32 Dev
 | SSD1306 OLED | SCL | GPIO 22 |
 | SSD1306 OLED | Display | 128 × 64 pixels; I²C address `0x3C` |
 
-These are source-code assignments, not a complete electrical schematic or a record of hardware validation. Power connections, supply sizing, and any required signal conditioning belong in the actual circuit documentation.
+These are source-code assignments. The circuit is documented in the KiCad schematic [ESP32_LED_Controller.kicad_sch](ESP32_LED_Controller.kicad_sch) and the exported drawing [ESP32_LED_Controller.pdf](ESP32_LED_Controller.pdf).
 
-Add the circuit schematic, PCB source, bill of materials, and assembly photos here when available. Change the constants near the top of `firmware/Motionlight/Motionlight.ino` if the physical setup differs.
+PCB source, bill of materials, and assembly photos belong here when available. Change the constants near the top of `firmware/Motionlight/Motionlight.ino` if the physical setup differs.

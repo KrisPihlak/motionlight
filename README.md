@@ -22,7 +22,7 @@ Settings live in memory and return to their defaults after a restart. The contro
 ```text
 firmware/Motionlight/    Arduino sketch and local WiFi configuration
 web/                    Vue 3 dashboard and LittleFS preparation scripts
-hardware/               Pin assignments; schematics and PCB files when available
+hardware/               Pin assignments and the ESP32 LED controller schematic
 enclosure/              3D models and printable parts when available
 docs/                   HTTP API reference and dashboard deployment guide
 ```
